@@ -103,6 +103,9 @@ var (
 		"TestBackendTLSPolicyStatusForUnroutedBackend": {
 			Manifests: []string{unroutedBackendManifest},
 		},
+		"TestHybridTLS": {
+			Manifests: []string{filepath.Join(fsutils.MustGetThisDir(), "testdata/hybrid-tls.yaml")},
+		},
 		"TestBackendTLSPolicyECDHCurveOption": {
 			Manifests: []string{ecdhCurveBackendManifest},
 		},

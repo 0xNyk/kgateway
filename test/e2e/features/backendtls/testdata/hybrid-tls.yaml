@@ -1,0 +1,145 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: hybrid-tls
+  namespace: kgateway-base
+spec:
+  gatewayClassName: kgateway
+  listeners:
+  - name: mixed
+    protocol: HTTPS
+    port: 8443
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: certs
+      options:
+        kgateway.dev/ecdh-curves: X25519MLKEM768,X25519
+  - name: hybrid-only
+    protocol: HTTPS
+    port: 8444
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: certs
+      options:
+        kgateway.dev/ecdh-curves: X25519MLKEM768
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: hybrid-tls
+  namespace: kgateway-base
+spec:
+  parentRefs:
+  - name: hybrid-tls
+  rules:
+  - matches:
+    - path:
+        value: /btp
+    backendRefs:
+    - name: hybrid-btp
+      port: 443
+  - matches:
+    - path:
+        value: /bcp
+    backendRefs:
+    - name: hybrid-bcp
+      port: 443
+  - matches:
+    - path:
+        value: /classical
+    backendRefs:
+    - name: classical-bcp
+      port: 443
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hybrid-btp
+  namespace: kgateway-base
+spec:
+  selector:
+    app.kubernetes.io/name: backend
+  ports:
+  - port: 443
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hybrid-bcp
+  namespace: kgateway-base
+spec:
+  selector:
+    app.kubernetes.io/name: backend
+  ports:
+  - port: 443
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: classical-bcp
+  namespace: kgateway-base
+spec:
+  selector:
+    app.kubernetes.io/name: backend
+  ports:
+  - port: 443
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: hybrid-btp
+  namespace: kgateway-base
+spec:
+  targetRefs:
+  - group: ""
+    kind: Service
+    name: hybrid-btp
+  validation:
+    hostname: localhost
+    caCertificateRefs:
+    - group: ""
+      kind: Secret
+      name: certs
+  options:
+    kgateway.dev/max-tls-version: "1.3"
+    kgateway.dev/ecdh-curves: X25519MLKEM768,X25519
+---
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: BackendConfigPolicy
+metadata:
+  name: hybrid-bcp
+  namespace: kgateway-base
+spec:
+  targetRefs:
+  - group: ""
+    kind: Service
+    name: hybrid-bcp
+  tls:
+    secretRef:
+      name: certs
+    simpleTLS: true
+    sni: localhost
+    parameters:
+      maxVersion: "1.3"
+      ecdhCurves: [X25519MLKEM768, X25519]
+---
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: BackendConfigPolicy
+metadata:
+  name: classical-bcp
+  namespace: kgateway-base
+spec:
+  targetRefs:
+  - group: ""
+    kind: Service
+    name: classical-bcp
+  tls:
+    secretRef:
+      name: certs
+    simpleTLS: true
+    sni: localhost
+    parameters:
+      maxVersion: "1.3"
+      ecdhCurves: [X25519]
